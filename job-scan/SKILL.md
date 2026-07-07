@@ -120,13 +120,21 @@ Do not proceed to Step 0 or any subsequent steps until the configuration is fill
 
 ## Step 0 — Load CV Files
 
-Read CV files from `{CV_FOLDER}` (your configured path above).
-Use Desktop Commander to list files and record each file's **last modified date**.
+Use Desktop Commander to **list all `.docx` files in the root of `{CV_FOLDER}`**
+(root only — do not recurse into subfolders). Read each file and record its
+**last modified date**.
 
-For each CV listed in the CV Version Registry:
-- Extract the label, filename, last-modified date, and target framing
+For each `.docx` found:
+- Derive a short label from the filename (e.g. `CV_Pd` from `CV_Pd.docx`)
+- Record last-modified date — if a file was modified today or since the last run,
+  note it as "updated this run"
 - Note the top 10 keywords that distinguish this version from the others
-- Note what unique angle this CV leads with
+- Note what unique professional angle this CV leads with
+
+Cross-reference with the CV Version Registry table above: if a file in the registry
+is missing from the folder, warn but continue. If a file exists in the folder but
+not in the registry, include it anyway — label it by filename and note
+"not in registry".
 
 ---
 
@@ -495,3 +503,91 @@ Close with:
 - **Status regression** (e.g. Applied → New on re-scrape): Never downgrade status.
 - **Corrupted state file**: Warn, re-initialize empty state, continue. Do not abort.
 - **Future date in state** (clock skew): Accept and continue. Log as integrity_warning.
+
+---
+
+## Status Update Mode
+
+**Triggers (run this mode instead of a full scan):**
+- "mark [company] as interview"
+- "I got an interview at [company]"
+- "update [company] to [status]"
+- "[company] rejected me" / "I was rejected by [company]"
+- "I got an offer from [company]"
+- "I applied to [company]"
+
+This mode does NOT run a Gmail scan. It reads `job_tracker.json`, updates a single
+job's status, increments the matching calibration counters, and writes the file back.
+Use it whenever a real-world outcome happens that Gmail cannot detect automatically
+(interview invitations, phone screens, verbal offers, withdrawals).
+
+### SU-1 — Parse Intent
+
+Extract from the user's message:
+- `target_company`: the company name mentioned
+- `target_status`: one of Applied / Interview / Rejected / Offer
+
+If either is ambiguous, ask the user to clarify before proceeding.
+
+### SU-2 — Read State
+
+Read `{REPORT_FOLDER}job_tracker.json`. If missing, tell the user no jobs are tracked
+yet and stop.
+
+### SU-3 — Find Matching Job
+
+Search `jobs{}` for entries where `company` contains `target_company`
+(case-insensitive, partial match allowed).
+
+- **Exactly one match** → proceed.
+- **Multiple matches** → list them (title, company, current status, date) and ask the
+  user to confirm which one. Wait for confirmation before proceeding.
+- **No match** → tell the user: "No job found matching '{target_company}'.
+  Run a daily scan first, or check the company name spelling."
+
+### SU-4 — Validate Status Transition
+
+Status only moves forward. Valid transitions:
+
+```
+New → Applied → Interview → Offer
+                          → Rejected
+Applied → Rejected
+Interview → Rejected
+```
+
+If the requested transition would downgrade status (e.g. Interview → Applied),
+tell the user the current status and ask them to confirm they want to override.
+If confirmed, allow it — but log it as unusual.
+
+### SU-5 — Update State
+
+Update the matched job record:
+- Set `status` to `target_status`
+- Set `date_last_seen` to today (YYYY-MM-DD)
+- If `target_status == "Applied"` and `date_applied` is empty, set `date_applied` to today
+
+Update `calibration{}` counters based on the job's `fit` grade and the new status:
+
+| New status  | Counter to increment          |
+|-------------|-------------------------------|
+| Interview   | `{fit}_fit_interviews`        |
+| Offer       | `{fit}_fit_offers`            |
+| Rejected    | `{fit}_fit_rejected`          |
+| Applied     | (no calibration counter)      |
+
+Where `{fit}` is `h`, `m`, or `l` from the job's stored `fit` field.
+
+Write the updated `job_tracker.json` back to disk.
+
+### SU-6 — Confirm in Chat
+
+```
+Updated: {title} @ {company}
+  Status:   {old_status} → {target_status}
+  Fit grade: {fit} — calibration counter updated.
+  Tracker:  {REPORT_FOLDER}job_tracker.json
+```
+
+If the job's `fit` was "?" or missing, note:
+> "Calibration counter not updated — this job has no fit grade recorded."
