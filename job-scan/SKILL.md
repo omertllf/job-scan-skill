@@ -401,7 +401,7 @@ If `job_scan_runs.json` does not exist yet, run_number = 1.
    ```
 5. **HIGH FIT** section — 10-column table: Date | Title | Company | Location | Source |
    Fit Reason | CV to Use | Status | Applied? | Notes.
-   Include ⚠️ STALE badge on stale rows.
+   Include ⚠️ STALE badge on stale rows; include 🔍 CHECK badge on New-status rows — these are candidates for a deeper fit assessment before applying (the scan grades from a 200-char snippet; a full JD review is worth doing before you commit to an application).
 6. **MED FIT** section — same 10-column table
 7. **LOW FIT** section — 5-column table: Date | Title | Company | Source | Reason to Skip
 8. **Application Tracker** — 5-column table: Date | Title | Company | Outcome | Notes.
@@ -471,6 +471,9 @@ Job scan complete — {date}
 
 🎯 Top picks (High fit, New today):
   • {Job Title} @ {Company} — {fit_reason} → use {CV}
+
+🔍 Deep-check before applying (H-fit, New — graded from snippet only; run a full JD fit check before committing):
+  • {Job Title} @ {Company} — {url}
 
 📄 Report: {REPORT_FOLDER}Job_Scan_{date}.html
 💾 State:  {REPORT_FOLDER}job_tracker.json ({N} jobs tracked)
